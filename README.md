@@ -370,6 +370,22 @@ coupon.save().then(resp => {
 });
 ```
 
+### Updating a single attribute
+
+`updateAttribute` sends only one attribute in a `PUT` request. Remote errors are assigned to the object the same way as in `save`.
+
+```javascript
+Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
+  coupon.planId = 8; // set planId explicitly if API does not return it
+  coupon.percentOff = 40;
+  coupon.updateAttribute("percentOff").then(resp => {});
+  // PUT "/admin/plans/8/coupons/25"
+  // Parameters: { "coupon" => { "percent_off"=>40 }, "plan_id" => "8" }
+});
+```
+
+⚠️ Unlike `save`, the promise returned by `updateAttribute` is rejected on a 5xx response and never settles on a 4xx response. Respond with a 2xx status and `ok: false` to have errors assigned.
+
 ## Reloading ♻️
 
 Loco-JS-Model provides a convenient method for reloading an object. The following example is quite self-explanatory.
@@ -430,11 +446,31 @@ setTimeout(() => {
 
 ## Useful methods 🔧
 
+### `Models.Base` static methods
+
+* `getIdentity()` - returns the model's `identity`. It throws an error if `identity` is not set.
+
+* `getRemoteName()` - returns `remoteName` (if set) or `identity`. Its lowercased value is used as the root key in `serialize` and to build the default resources URL.
+
 ### `Models.Base` instance methods
 
 * `assignAttr(name, val)` - it converts `val` to a given type defined in `attributes` property before assigning
 
+* `attributes()` - returns a plain object with `id` and all attributes defined in the `attributes` property, e.g. `{ id: 25, stripeId: "...", percentOff: 30, ... }`
+
+* `serialize(attr = null)` - returns the object in the format sent by `save`, with remote names as keys, e.g. `{ coupon: { stripe_id: "...", percent_off: 30, ... } }`. Pass an attribute name to serialize only that one.
+
 * `clone` - it clones and returns a model instance.
+
+* `isEmpty()` - returns `true` if `id` and all attributes are `null`
+
+* `addErrorMessage(message, { for: attrName })` - adds an error message to `errors`. Use it in custom validation methods (see `futureRedeemBy` in _Anatomy of the model_).
+
+* `getAttrRemoteName(attrName)` - returns the remote name of an attribute, e.g. `"percent_off"` for `"percentOff"`
+
+* `getAttrName(remoteName)` - the opposite of `getAttrRemoteName`
+
+* `toKey()` - returns a unique key of the instance, e.g. `"coupon_25"`. Handy as a `key` when rendering lists.
 
 # 🇵🇱 i18n
 

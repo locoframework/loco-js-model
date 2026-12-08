@@ -410,39 +410,26 @@ Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
 
 ## 💥 Dirty object 🧙🏽‍♂️
 
-This feature looks like pure magic when you look at how this works for the first time.
+The _Dirty object_ is an ability of model instances to express how their attribute values differ from the record's current state on the server.
 
-The _Dirty object_ is an ability of model instances to express how attribute values have been changed between 2 moments in time - when an object was initialized and their current value on the server.
-
-It is especially useful when you use `Connectivity` features from Loco-JS.
-
-Just look at the example below and bear in mind the order of things 💥
+It is especially useful along with Loco-JS: when the server notifies you that a record has changed, fetch it again and diff the copy the user is working on against it.
 
 ```javascript
-// IN THE 1ST ORDER
-Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
-  coupon; // Coupon { ... id: 25, duration: "once", percentOff: 30 }
+const coupon = await Coupon.find({ id: 25, resource: "admin", planId: 8 });
+coupon; // Coupon { ... id: 25, duration: "once", percentOff: 30 }
 
-  // IN THE 3RD ORDER
-  setTimeout(() => {
-    coupon.changes(); // { percentOff: { is: "forever", was: "once" },
-                      //   duration: { is: 50, was: 30 }
-                      // }
-    coupon.applyChanges();
-    coupon; // Coupon { ... id: 25, duration: "forever", percentOff: 50 }
-  }, 6000);
-});
+// percent_off and duration change on the server ...
 
-// change percent_off and duration on the server and after some time ...
-
-// IN THE 2ND ORDER
-setTimeout(() => {
-  Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
-    coupon; // Coupon { ... id: 25, duration: "forever", percentOff: 50 }
-  });
-}, 3000);
-
+const fresh = await Coupon.find({ id: 25, resource: "admin", planId: 8 });
+coupon.changes(fresh); // { duration: { is: "forever", was: "once" },
+                       //   percentOff: { is: 50, was: 30 }
+                       // }
+coupon.applyChanges(fresh);
+coupon; // Coupon { ... id: 25, duration: "forever", percentOff: 50 }
 ```
+
+Called without an argument, `changes()` and `applyChanges()` diff against `Coupon.byId(coupon.id)`.
+`Models.Base` keeps no records, so that is `null` and there's nothing to diff, unless the model has a store (see `add` and `byId` below).
 
 ## Useful methods 🔧
 
@@ -452,11 +439,11 @@ setTimeout(() => {
 
 * `getRemoteName()` - returns `remoteName` (if set) or `identity`. Its lowercased value is used as the root key in `serialize` and to build the default resources URL.
 
-* `add(record)` - called with every record built from a server response (`all`, `find`, `get`, ...). Adds it to the `IdentityMap` by default.
+* `add(record)` - called with every record built from a server response (`all`, `find`, `get`, ...). Does nothing by default: `Models.Base` keeps no records.
 
-* `byId(id)` - returns the stored record with a given `id`, or `null`. `changes()` diffs against it. Reads the `IdentityMap` by default.
+* `byId(id)` - returns the stored record with a given `id`. `changes()` and `applyChanges()` diff against it when called without an argument. Returns `null` by default.
 
-  Override both to keep records in your own store. A store with the same method names, like Simplicit's `Reactive`, takes over just by being mixed in:
+  Override both to keep records in a store. A store with the same method names, like Simplicit's `Reactive`, takes over just by being mixed in:
 
   ```javascript
   class Article extends Reactive(Models.Base) {} // fetched records land in Reactive's collection
@@ -544,6 +531,25 @@ So every change made to Loco-JS-Model must be tested with Loco-JS' unit tests an
 # 📈 Changelog
 
 ## Major releases 🎙
+
+### 3.0.0  _(2026-XX-XX)_
+
+* **Breaking:** server responses are read from `ok` instead of `success`: `{ ok: true, data }` on success, `{ ok: false, errors }` on failure
+* **Breaking:** requests go through `fetch` instead of `XMLHttpRequest`.
+  A request that never reaches the server rejects with `fetch`'s `TypeError`,
+  and a 5xx response to an instance request (`updateAttribute`, `get`, `post`, `put`, `patch`, `delete`) rejects with the `Response`
+* **Breaking:** the package is an ES module only (`dist/loco-model.mjs`)
+* **Breaking:** the `IdentityMap` is gone: `Models.Base` keeps no records.
+  Pass the fresh copy to `changes(fresh)` and `applyChanges(fresh)`, or give the model a store with `add` and `byId`.
+  Subscribing to models moved to Loco-JS: `subscribe` from `loco-js` >= 7.0 keeps its own registry, and `init({ models })` is all it needs
+* **Breaking:** removed the static `getAttribRemoteName(attr)` (use the instance's `getAttrRemoteName(attr)`) and `setResource(name)` (assign `resource`)
+* [feature] static `add(record)` and `byId(id)` let a store (e.g. Simplicit's `Reactive`) take every fetched record
+  and give `changes()` the record to diff against. Both are no-ops by default
+* [feature] `changes(currentObj)` and `applyChanges(currentObj)` diff against an object you pass; `changes()` is empty when there's nothing to diff against
+* [feature] `clone()` returns a copy of the record with the same attributes
+* custom validators don't need a static `identity` anymore, and each validation gets its own validator instance.
+  `addError(messageKey)` adds the `message` option, or the locale's message for that key
+* rewritten from CoffeeScript to JavaScript
 
 ### 2.0.0  _(2022-02-03)_
 

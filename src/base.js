@@ -1,6 +1,5 @@
 import Validators from "./validators.js";
 import Config from "./config.js";
-import IdentityMap from "./IdentityMap.js";
 import { sendReq } from "./helpers/connectivity.js";
 
 class Base {
@@ -13,14 +12,13 @@ class Base {
     return this.remoteName != null ? this.remoteName : this.getIdentity();
   }
 
-  // The store fetched records go to and changes() diffs against. Override
-  // both to keep records somewhere other than the IdentityMap.
-  static add(record) {
-    IdentityMap.add(record);
-  }
+  // Base keeps no records. A store (e.g. Simplicit's Reactive) overrides
+  // add(record) to take the fetched ones, and byId(id) to give changes() the
+  // record to diff against.
+  static add() {}
 
-  static byId(id) {
-    return IdentityMap.find(this.getIdentity(), id);
+  static byId() {
+    return null;
   }
 
   static all(opts = {}) {
@@ -397,8 +395,8 @@ class Base {
     return result;
   }
 
-  applyChanges() {
-    const diffs = this.changes();
+  applyChanges(currentObj) {
+    const diffs = this.changes(currentObj);
     for (const name in diffs) {
       this[name] = diffs[name].is;
     }

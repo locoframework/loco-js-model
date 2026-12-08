@@ -94,3 +94,35 @@ describe("#applyChanges", () => {
     expect(article.changes()).toEqual({});
   });
 });
+
+describe("custom store", () => {
+  const store = new Map();
+
+  class StoredArticle extends Article {
+    static add(record) {
+      store.set(record.id, record);
+    }
+
+    static byId(id) {
+      return store.get(id) ?? null;
+    }
+  }
+
+  afterEach(() => store.clear());
+
+  it("keeps fetched records in the overridden store, not the IdentityMap", async () => {
+    mockFetch({ id: 1, title: "Old" });
+    const article = await StoredArticle.find(1);
+    expect(store.get(1)).toBe(article);
+    expect(IdentityMap.find("Article", 1)).toBe(null);
+  });
+
+  it("diffs against the record the store recalls", async () => {
+    mockFetch({ id: 1, title: "Old" });
+    const article = await StoredArticle.find(1);
+    store.set(1, new StoredArticle({ id: 1, title: "New" }));
+    expect(article.changes()).toEqual({ title: { is: "New", was: "Old" } });
+    article.applyChanges();
+    expect(article.title).toEqual("New");
+  });
+});

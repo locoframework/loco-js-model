@@ -13,6 +13,16 @@ class Base {
     return this.remoteName != null ? this.remoteName : this.getIdentity();
   }
 
+  // The store fetched records go to and changes() diffs against. Override
+  // both to keep records somewhere other than the IdentityMap.
+  static add(record) {
+    IdentityMap.add(record);
+  }
+
+  static byId(id) {
+    return IdentityMap.find(this.getIdentity(), id);
+  }
+
   static all(opts = {}) {
     return this.get("all", opts);
   }
@@ -181,7 +191,7 @@ class Base {
   static __initFromJSON(record, resource) {
     const obj = new this(record);
     obj.resource = resource;
-    IdentityMap.add(obj);
+    this.add(obj);
     return obj;
   }
 
@@ -369,7 +379,7 @@ class Base {
     return this.constructor.find(findParams);
   }
 
-  changes(currentObj = IdentityMap.find(this.getIdentity(), this.id)) {
+  changes(currentObj = this.constructor.byId(this.id)) {
     const result = {};
     if (currentObj == null || currentObj === this) return result;
     const attrs = this.attributes();

@@ -452,6 +452,16 @@ setTimeout(() => {
 
 * `getRemoteName()` - returns `remoteName` (if set) or `identity`. Its lowercased value is used as the root key in `serialize` and to build the default resources URL.
 
+* `add(record)` - called with every record built from a server response (`all`, `find`, `get`, ...). Adds it to the `IdentityMap` by default.
+
+* `byId(id)` - returns the stored record with a given `id`, or `null`. `changes()` diffs against it. Reads the `IdentityMap` by default.
+
+  Override both to keep records in your own store. A store with the same method names, like Simplicit's `Reactive`, takes over just by being mixed in:
+
+  ```javascript
+  class Article extends Reactive(Models.Base) {} // fetched records land in Reactive's collection
+  ```
+
 ### `Models.Base` instance methods
 
 * `assignAttr(name, val)` - it converts `val` to a given type defined in `attributes` property before assigning

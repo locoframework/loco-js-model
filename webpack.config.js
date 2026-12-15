@@ -12,7 +12,7 @@ export default {
   output: {
     path: path.resolve(__dirname, "dist"),
     publicPath: "/",
-    filename: "loco-model.mjs",
+    filename: "restmo.mjs",
     library: { type: "module" },
     clean: true,
   },

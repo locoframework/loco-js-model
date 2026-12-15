@@ -1,4 +1,4 @@
-import { Config, Models } from "/loco-model.mjs";
+import { Config, Models } from "/restmo.mjs";
 
 Config.protocolWithHost = window.location.origin;
 

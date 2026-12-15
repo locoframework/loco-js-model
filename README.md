@@ -1,34 +1,13 @@
-![logo](https://raw.githubusercontent.com/artofcodelabs/artofcodelabs.github.io/master/assets/ext/loco_logo_trans_sqr-300px.png)
-
 > A missing model layer for modern JavaScript
 
-# 🧐 What is Loco-JS-Model?
+# 🧐 What is restmo?
 
-**Loco-JS-Model** is one of the [Loco framework](http://locoframework.org) components. It is a model layer for JavaScript that can be used separately.
-Loco framework is a concept that simplifies communication between front-end and back-end. The back-end part can be implemented in other languages and frameworks as well.
-I am a Rails programmer. That's why I created **Loco** for [**Rails**](https://github.com/locoframework/loco-rails).
+**restmo** is a model layer for JavaScript that talks to REST APIs: validations, fetching and persisting resources, dirty tracking.
+It was extracted from [Loco-JS](https://github.com/locoframework/loco-js) and works with it, but it can be used on its own.
 
-*Visualization of the Loco framework:*
+restmo works well as a part of the modern JavaScript ecosystem alongside libraries such as React and Redux.
 
-```
-Loco Framework
-|
-|--- Loco-Rails (back-end part)
-|
-|       Loco-Rails-Core (logical structure for JS to use with Loco-JS-Core)
-|
-|--- Loco-JS (front-end part)
-
-        Loco-JS-Core (logical structure for JS)
-
-        Loco-JS-Model (model part)
-
-        Loco-JS-UI - connects models with UI elements
-```
-
-Loco-JS-Model works well as a part of the modern JavaScript ecosystem alongside libraries such as React and Redux.
-
-This 🎁[**example**](https://github.com/artofcodelabs/front-end-boilerplate)🎁 presents how to combine Loco-JS-Model with React and Redux _(+ other neat tools)_.
+This 🎁[**example**](https://github.com/artofcodelabs/front-end-boilerplate)🎁 presents how to combine restmo with React and Redux _(+ other neat tools)_.
 This repo is also a good starting point if you want to start hack on a multi-static-page app powered by React, Redux, React, React-Router, Webpack, Babel, etc.
 Especially if you are looking for something pre-configured and more straightforward than [Create React App](https://github.com/facebook/create-react-app).
 
@@ -44,27 +23,27 @@ Well, you have at least 2 ways to persist your data:
 2. You can send them to a server using the API endpoint. Data are then stored in a database.
 
 So we can assume that validating data before they reach the destination can be useful in both cases.
-But when it comes to persistence - Loco-JS-Model gravitates towards communication with a server. It provides methods that facilitate both: persisting data and fetching them from a server.
+But when it comes to persistence - restmo gravitates towards communication with a server. It provides methods that facilitate both: persisting data and fetching them from a server.
 
 # 📥 Installation
 
 ```bash
-$ npm install --save loco-js-model
+$ npm install --save restmo
 ```
 
 # 🤝 Dependencies
 
-🎊 Loco-JS-Model has no dependencies. 🎉
+🎊 restmo has no dependencies. 🎉
 
 # ⚙️ Configuration
 
 ```javascript
-import { Config } from "loco-js-model";
+import { Config } from "restmo";
 
-// Loco-JS-Model sends Authorization header in all XHR requests if provided
+// restmo sends Authorization header in all XHR requests if provided
 Config.authorizationHeader = "Bearer XXX";
 
-// If provided - Loco-JS-Model uses an absolute path instead of a site-root-relative path in all XHR requests
+// If provided - restmo uses an absolute path instead of a site-root-relative path in all XHR requests
 Config.protocolWithHost = "http://localhost:3000";
 
 // Send and receive cookies by a CORS request
@@ -86,11 +65,11 @@ An exemplary model can look like this:
 ```javascript
 // models/Coupon.js
 
-import { Models } from "loco-js-model";
+import { Models } from "restmo";
 
 class Coupon extends Models.Base {
   // The value of this property should be a "stringified" class name.
-  // Setting this property is required if you use a full Loco framework
+  // Setting this property is required if you use Loco-JS
   // and send notifications from the server.
   // It is because finding this class by its name is impossible in a production
   // environment due to minification.
@@ -115,7 +94,7 @@ class Coupon extends Models.Base {
       // Specify if different than the value returned via API
       remoteName: "stripe_id",
       // When assigning values from API endpoint,
-      // Loco-JS-Model may convert them to certain types.
+      // restmo may convert them to certain types.
       // Available: Date, Integer, Float, Boolean, Number, String
       type: "String",
       // Available validators: Absence, Confirmation, Exclusion,
@@ -194,7 +173,7 @@ You can fetch resources from a given scope in 3 ways:
 
 ### Response formats 𝌮
 
-Loco-JS-Model can handle responses in 2 JSON formats.
+restmo can handle responses in 2 JSON formats.
 
 #### 1. an array of resources
 
@@ -288,7 +267,7 @@ Coupon.get("recent", {
 
 ## Fetching a single resource 💃
 
-Loco-JS-Model provides `find` static method for fetching a single resource. The server's response should be in a plain JSON format with remote names of attributes as keys.
+restmo provides `find` static method for fetching a single resource. The server's response should be in a plain JSON format with remote names of attributes as keys.
 `find` returns `null` if server responds with 404 HTTP status code.
 
 ```javascript
@@ -337,12 +316,12 @@ coupon.errors; // {
                // }
 ```
 
-Loco-JS-Model implements almost all built-in [Rails](http://guides.rubyonrails.org/active_record_validations.html) validators, except for _uniqueness_. And you can use them nearly identically.
-You can also look at [source code](https://github.com/locoframework/loco-js-model/tree/master/src/validators) if you are looking for all available configuration options. They are pretty straightforward to decipher.
+restmo implements almost all built-in [Rails](http://guides.rubyonrails.org/active_record_validations.html) validators, except for _uniqueness_. And you can use them nearly identically.
+You can also look at [source code](https://github.com/artofcodelabs/restmo/tree/master/src/validators) if you are looking for all available configuration options. They are pretty straightforward to decipher.
 
 ## Saving ✍️
 
-Loco-JS-Model provides the `save` method that facilitates persisting resources on the server. This method requires responses in a specific JSON format. I recommend using the format below. But if you don't plan to use `UI.Form` from **Loco-JS-UI** for handling forms, the only requirement is a specified format of the **errors** key to having errors assigned to the object.
+restmo provides the `save` method that facilitates persisting resources on the server. This method requires responses in a specific JSON format. I recommend using the format below. But if you don't plan to use `UI.Form` from **Loco-JS-UI** for handling forms, the only requirement is a specified format of the **errors** key to having errors assigned to the object.
 
 ```javascript
 const coupon = new Coupon({
@@ -388,7 +367,7 @@ Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
 
 ## Reloading ♻️
 
-Loco-JS-Model provides a convenient method for reloading an object. The following example is quite self-explanatory.
+restmo provides a convenient method for reloading an object. The following example is quite self-explanatory.
 
 ```javascript
 Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
@@ -471,9 +450,9 @@ Called without an argument, `changes()` and `applyChanges()` diff against `Coupo
 
 # 🇵🇱 i18n
 
-Loco-JS-Model supports internationalization. The following example shows how to display errors in a different language.
+restmo supports internationalization. The following example shows how to display errors in a different language.
 
-First, create a translation of the [base English file](https://github.com/locoframework/loco-js-model/blob/master/src/locales/en.js).
+First, create a translation of the [base English file](https://github.com/artofcodelabs/restmo/blob/master/src/locales/en.js).
 
 ```javascript
 // locales/pl.js
@@ -494,10 +473,10 @@ const pl = {
 export default pl;
 ```
 
-Loco-JS-Model must have all translations assigned to the `I18n` object.
+restmo must have all translations assigned to the `I18n` object.
 
 ```javascript
-import { Config, I18n } from "loco-js-model";
+import { Config, I18n } from "restmo";
 
 import pl from "locales/pl";
 
@@ -523,22 +502,23 @@ coupon.errors; // { duration: ["nie może być puste", "nie jest na liście dopu
 $ npm run test
 ```
 
-Loco-JS-Model has been extracted from Loco-JS. Loco-JS is a front-end part of the whole Loco framework, along with Loco-Rails (the back-end part).
+restmo has been extracted from Loco-JS. Loco-JS is a front-end part of the whole Loco framework, along with Loco-Rails (the back-end part).
 Both Loco-JS and Loco-Rails are pretty well tested. And because they work in cooperation with each other, they must be tested as one library (Loco-Rails has a suite of integration / _"end to end"_ tests).
 
-So every change made to Loco-JS-Model must be tested with Loco-JS' unit tests and then together as Loco framework, it must be tested against Loco-Rails' integration test suite.
+So every change made to restmo must be tested with Loco-JS' unit tests and then together as Loco framework, it must be tested against Loco-Rails' integration test suite.
 
 # 📈 Changelog
 
 ## Major releases 🎙
 
-### 3.0.0  _(2026-XX-XX)_
+### 1.0.0  _(2026-XX-XX)_
 
+* **Breaking:** renamed from `loco-js-model` to `restmo`. This release continues `loco-js-model` 2.0.0
 * **Breaking:** server responses are read from `ok` instead of `success`: `{ ok: true, data }` on success, `{ ok: false, errors }` on failure
 * **Breaking:** requests go through `fetch` instead of `XMLHttpRequest`.
   A request that never reaches the server rejects with `fetch`'s `TypeError`,
   and a 5xx response to an instance request (`updateAttribute`, `get`, `post`, `put`, `patch`, `delete`) rejects with the `Response`
-* **Breaking:** the package is an ES module only (`dist/loco-model.mjs`)
+* **Breaking:** the package is an ES module only (`dist/restmo.mjs`)
 * **Breaking:** the `IdentityMap` is gone: `Models.Base` keeps no records.
   Pass the fresh copy to `changes(fresh)` and `applyChanges(fresh)`, or give the model a store with `add` and `byId`.
   Subscribing to models moved to Loco-JS: `subscribe` from `loco-js` >= 7.0 keeps its own registry, and `init({ models })` is all it needs
@@ -550,6 +530,8 @@ So every change made to Loco-JS-Model must be tested with Loco-JS' unit tests an
 * custom validators don't need a static `identity` anymore, and each validation gets its own validator instance.
   `addError(messageKey)` adds the `message` option, or the locale's message for that key
 * rewritten from CoffeeScript to JavaScript
+
+## loco-js-model releases 🎙
 
 ### 2.0.0  _(2022-02-03)_
 
@@ -578,7 +560,7 @@ Informations about all releases are published on [Twitter](https://twitter.com/a
 
 # 📜 License
 
-Loco-JS-Model is released under the [MIT License](https://opensource.org/licenses/MIT).
+restmo is released under the [MIT License](https://opensource.org/licenses/MIT).
 
 # 👨‍🏭 Author
 

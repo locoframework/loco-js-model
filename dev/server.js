@@ -15,7 +15,7 @@ const compiler = webpack({ ...webpackConfig, mode: "development" });
 
 app.use(express.json());
 
-// serves the freshly compiled /loco-model.mjs from memory, rebuilt on every src/ change
+// serves the freshly compiled /restmo.mjs from memory, rebuilt on every src/ change
 app.use(
   webpackDevMiddleware(compiler, {
     publicPath: webpackConfig.output.publicPath,
@@ -26,7 +26,7 @@ app.use(
 app.use(express.static(__dirname));
 
 let articles = [
-  { id: 1, title: "Loco is tiny", published_at: "2026-01-15T10:00:00Z" },
+  { id: 1, title: "restmo is tiny", published_at: "2026-01-15T10:00:00Z" },
   { id: 2, title: "Models over views", published_at: "2026-02-20T10:00:00Z" },
   { id: 3, title: "Pagination is free", published_at: "2026-03-05T10:00:00Z" },
   { id: 4, title: "Validate locally", published_at: "2026-04-11T10:00:00Z" },

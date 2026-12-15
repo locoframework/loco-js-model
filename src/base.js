@@ -107,8 +107,11 @@ class Base {
 
   static __requestOpts() {
     return {
+      // a model's own header wins; null sends none (e.g. a third-party host)
       authorizationHeader:
-        Config.authorizationHeader || this.authorizationHeader,
+        this.authorizationHeader !== undefined
+          ? this.authorizationHeader
+          : Config.authorizationHeader,
       cookiesByCORS:
         this.cookiesByCORS != null ? this.cookiesByCORS : Config.cookiesByCORS,
     };

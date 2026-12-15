@@ -66,6 +66,7 @@ class Article extends Models.Base {
 
 class Dummy extends Models.Base {
   static protocolWithHost = "https://myapp.test";
+  static authorizationHeader = null;
 
   static identity = "Dummy";
 
@@ -142,11 +143,25 @@ describe("requests", () => {
     });
   });
 
-  it("is possible to change Authorization header via Config", () => {
+  it("is possible to set Authorization header via Config", () => {
+    const mock = mockFetch();
+    Config.authorizationHeader = "Bearer YYY";
+    Article.find(25);
+    expect(requestedOpts(mock).headers.Authorization).toEqual("Bearer YYY");
+  });
+
+  it("prefers the model's Authorization header over Config", () => {
     const mock = mockFetch();
     Config.authorizationHeader = "Bearer YYY";
     Comment.find({ id: 25, articleId: 4 });
-    expect(requestedOpts(mock).headers.Authorization).toEqual("Bearer YYY");
+    expect(requestedOpts(mock).headers.Authorization).toEqual("Bearer XXX");
+  });
+
+  it("sends no Authorization header if the model sets it to null", () => {
+    const mock = mockFetch();
+    Config.authorizationHeader = "Bearer YYY";
+    Dummy.find(25);
+    expect(requestedOpts(mock).headers.Authorization).toBeUndefined();
   });
 });
 

@@ -1,58 +1,36 @@
-> A missing model layer for modern JavaScript
-
 # 🧐 What is restmo?
 
-**restmo** is a model layer for JavaScript that talks to REST APIs: validations, fetching and persisting resources, dirty tracking.
-It was extracted from [Loco-JS](https://github.com/locoframework/loco-js) and works with it, but it can be used on its own.
+restmo is a model layer for JavaScript apps that talk to a REST API.
 
-restmo works well as a part of the modern JavaScript ecosystem alongside libraries such as React and Redux.
+Inspired by Rails' ActiveRecord, models declare their attributes and validations, fetch and persist themselves over HTTP, and show how they differ from the server's copy.
 
-This 🎁[**example**](https://github.com/artofcodelabs/front-end-boilerplate)🎁 presents how to combine restmo with React and Redux _(+ other neat tools)_.
-This repo is also a good starting point if you want to start hack on a multi-static-page app powered by React, Redux, React, React-Router, Webpack, Babel, etc.
-Especially if you are looking for something pre-configured and more straightforward than [Create React App](https://github.com/facebook/create-react-app).
+# 🤝 Dependencies
 
-# 📡 Model Layer
+restmo has no dependencies.
 
-I liked [ActiveRecord](http://guides.rubyonrails.org/active_record_basics.html) throughout the years of using Rails. This layer stands between the business logic of your app and a database and does a lot of useful things. One of them is providing validations of objects to ensure that only valid ones are saved in a database. It also provides several finder methods to perform certain queries on a database without writing raw SQL.
-
-## But what does model mean when it comes to an app working inside the browser? 🤔
-
-Well, you have at least 2 ways to persist your data:
-
-1. You can save them in local storage.
-2. You can send them to a server using the API endpoint. Data are then stored in a database.
-
-So we can assume that validating data before they reach the destination can be useful in both cases.
-But when it comes to persistence - restmo gravitates towards communication with a server. It provides methods that facilitate both: persisting data and fetching them from a server.
-
-# 📥 Installation
+# 📲 Installation
 
 ```bash
 $ npm install --save restmo
 ```
-
-# 🤝 Dependencies
-
-🎊 restmo has no dependencies. 🎉
 
 # ⚙️ Configuration
 
 ```javascript
 import { Config } from "restmo";
 
-// restmo sends Authorization header in all XHR requests if provided
+// sent as the Authorization header in all requests
 Config.authorizationHeader = "Bearer XXX";
 
-// If provided - restmo uses an absolute path instead of a site-root-relative path in all XHR requests
+// prepended to the URL of all requests
 Config.protocolWithHost = "http://localhost:3000";
 
-// Send and receive cookies by a CORS request
+// send and receive cookies by a CORS request
 Config.cookiesByCORS = true;  // false by default
 
 Config.locale = "pl";  // "en" by default
 
-// Models have a static class property - "resources". It is used to specify base URLs (scopes)
-// from which data are retrieved. This property sets a default scope for all models.
+// default scope for all models: picks resources[scope].url, e.g. "admin" → resources.admin.url
 Config.scope = "admin";  // null by default
 ```
 
@@ -68,15 +46,15 @@ An exemplary model can look like this:
 import { Models } from "restmo";
 
 class Coupon extends Models.Base {
-  // The value of this property should be a "stringified" class name.
-  // Setting this property is required if you use Loco-JS
-  // and send notifications from the server.
-  // It is because finding this class by its name is impossible in a production
-  // environment due to minification.
+  // Required. Lowercased, it gives the root key of a request body ("coupon"),
+  // the default URL ("/coupons") and the toKey() prefix ("coupon_25").
+  // A static remoteName, if set, replaces it in the first two.
   static identity = "Coupon";
 
-  // (optional) it overrides the protocolWithHost passed during configuration
+  // (optional) these override Config's values; set authorizationHeader to null
+  // to send none, e.g. when protocolWithHost points at a third-party API
   static protocolWithHost = "https://myapp.test";
+  static authorizationHeader = "Bearer YYY";
 
   // You can fetch the same type of resource from different API endpoints.
   // These endpoints can be defined using resources property.
@@ -93,8 +71,7 @@ class Coupon extends Models.Base {
     stripeId: {
       // Specify if different than the value returned via API
       remoteName: "stripe_id",
-      // When assigning values from API endpoint,
-      // restmo may convert them to certain types.
+      // Values are converted to this type on assignment.
       // Available: Date, Integer, Float, Boolean, Number, String
       type: "String",
       // Available validators: Absence, Confirmation, Exclusion,
@@ -120,7 +97,8 @@ class Coupon extends Models.Base {
     },
     amountOff: {
       remoteName: "amount_off",
-      type: "Decimal",
+      // money in cents (2000 = $20.00): integers keep the math exact
+      type: "Integer",
       validations: {
         presence: { if: o => o.percentOff == null },
         numericality: {
@@ -146,10 +124,6 @@ class Coupon extends Models.Base {
   // It contains names of custom validation methods
   static validate = ["futureRedeemBy"];
 
-  constructor(data = {}) {
-    super(data);
-  }
-
   futureRedeemBy() {
     if (this.redeemBy === null) return;
     if (this.redeemBy <= new Date()) {
@@ -165,11 +139,7 @@ export default Coupon;
 
 ### Specifying a scope 🔎
 
-You can fetch resources from a given scope in 3 ways:
-
-* by specifying a scope as `resource` in method calls e.g. `Coupon.get("all", {resource: "admin"})`
-* setting up default scope at the configuration stage _(see Configuration)_
-* if you use **Loco-JS** you can set scope by calling `setScope("<scope name>")` controller's instance method. It's done in a namespace controller most often.
+Pass a scope as `resource`, e.g. `Coupon.get("all", {resource: "admin"})`, or set a default one with `Config.scope`.
 
 ### Response formats 𝌮
 
@@ -182,7 +152,7 @@ restmo can handle responses in 2 JSON formats.
   {
     "id":101,
     "stripe_id":"my-project-20-dollar-off",
-    "amount_off":20,
+    "amount_off":2000,
     "currency":"USD",
     "duration":"once",
     "percent_off":null,
@@ -194,7 +164,7 @@ restmo can handle responses in 2 JSON formats.
 ]
 ```
 
-To fetch all resources, you have to specify a total number of records by using _total_ or _count_ keys.
+If the resource has `paginate: { per }`, pass the total number of records as `total` or `count` to fetch all pages.
 
 ```javascript
 Coupon.get("all", {resource: "admin", planId: 6, total: 603}).then(coupons => {});
@@ -204,7 +174,7 @@ Coupon.get("all", {resource: "admin", planId: 6, total: 603}).then(coupons => {}
 // ...
 ```
 
-#### 2. with _resources_ and _count_ keys
+#### 2. with `resources` and `count` keys
 
 ```json
 {
@@ -212,7 +182,7 @@ Coupon.get("all", {resource: "admin", planId: 6, total: 603}).then(coupons => {}
     {
       "id":101,
       "stripe_id":"my-project-20-dollar-off",
-      "amount_off":20,
+      "amount_off":2000,
       "currency":"USD",
       "duration":"once",
       "percent_off":null,
@@ -226,7 +196,7 @@ Coupon.get("all", {resource: "admin", planId: 6, total: 603}).then(coupons => {}
 }
 ```
 
-To fetch all resources, you don't have to specify a total number of records in this case, because API does it already.
+Here the response carries the total, so you don't pass it.
 
 ```javascript
 Coupon.get("all", {resource: "admin", planId: 6}).then(res => {
@@ -240,19 +210,16 @@ Coupon.get("all", {resource: "admin", planId: 6}).then(res => {
 
 ### Fetching resources from other API endpoints
 
-Just pass the name of the endpoint instead of _"all"_.
-This example also contains how to pass **additional parameters** to the request.
+Pass the name of the endpoint instead of `"all"`. Other options are sent as params.
 
 ```javascript
-Coupon.get("used", {total: 211, foo: "bar", baz: 13}).then(coupons => {});
+Coupon.get("used", {foo: "bar", baz: 13}).then(coupons => {});
 // GET "/user/coupons/used?foo=bar&baz=13&page=1"
-// GET "/user/coupons/used?foo=bar&baz=13&page=2"
-// ...
 ```
 
 ### Fetching a specific page
 
-Just pass a `page` param.
+Pass a `page` param.
 
 ```javascript
 Coupon.get("recent", {
@@ -267,8 +234,8 @@ Coupon.get("recent", {
 
 ## Fetching a single resource 💃
 
-restmo provides `find` static method for fetching a single resource. The server's response should be in a plain JSON format with remote names of attributes as keys.
-`find` returns `null` if server responds with 404 HTTP status code.
+`find` fetches a single resource. The server should respond with a plain JSON object with remote names of attributes as keys.
+`find` returns `null` on a 404 response.
 
 ```javascript
 Coupon.find(25).then(coupon => {});
@@ -292,36 +259,32 @@ Every model inherits from `Models.Base` static and instance methods for sending 
 ```javascript
 Coupon.patch("used", {resource: "admin", planId: 9, ids: [1,2,3,4]}).then(resp => {});
 // PATCH "/admin/plans/9/coupons/used"
-// Parameters: {"ids"=>[1, 2, 3, 4], "current-page"=>1, "plan_id"=>"9"}
+// body: {"ids":[1,2,3,4],"current-page":1}
 
 Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
   coupon.planId = 8; // set planId explicitly if API does not return it
   coupon.patch("use", {foo: "bar", baz: 102}).then(resp => {});
   // PATCH "/admin/plans/8/coupons/25/use"
-  // Parameters: {"foo"=>"bar", "baz"=>102, "plan_id"=>"8", "id"=>"25"}
+  // body: {"foo":"bar","baz":102}
 });
 ```
 
 ## Validations ✅
 
-If attributes' validations are specified, you can use the `isValid` / `isInvalid` methods to check whether the model instance is valid or not.
-
 ```javascript
-const coupon = new Coupon;
+const coupon = new Coupon({ percentOff: 50 });
 coupon.isValid();   // false
 coupon.isInvalid(); // true
-coupon.errors; // {
-               //   stripeId: ["can't be blank", "is not included in the list"],
-               //   duration: ["can't be blank", "is invalid"]
+coupon.errors; // { stripeId: ["can't be blank", "is invalid"],
+               //   duration: ["can't be blank", "is not included in the list"]
                // }
 ```
 
-restmo implements almost all built-in [Rails](http://guides.rubyonrails.org/active_record_validations.html) validators, except for _uniqueness_. And you can use them nearly identically.
-You can also look at [source code](https://github.com/artofcodelabs/restmo/tree/master/src/validators) if you are looking for all available configuration options. They are pretty straightforward to decipher.
+The validators mirror the built-in [Rails](https://guides.rubyonrails.org/active_record_validations.html) ones, except for _uniqueness_. See the [source code](https://github.com/artofcodelabs/restmo/tree/master/src/validators) for their options.
 
 ## Saving ✍️
 
-restmo provides the `save` method that facilitates persisting resources on the server. This method requires responses in a specific JSON format. I recommend using the format below. But if you don't plan to use `UI.Form` from **Loco-JS-UI** for handling forms, the only requirement is a specified format of the **errors** key to having errors assigned to the object.
+`save` sends `POST` for a new record and `PUT` for an existing one. Respond with `{ ok: true, data }` or `{ ok: false, errors }`: errors keyed by remote attribute names are assigned to the object.
 
 ```javascript
 const coupon = new Coupon({
@@ -331,20 +294,15 @@ const coupon = new Coupon({
 });
 coupon.save().then(resp => {
 // POST "/admin/plans/19/coupons"
-// Parameters: { "coupon" => { "stripe_id"=>nil, "percent_off"=>50, "amount_off"=>nil,
-//                             "duration"=>nil, "redeem_by"=>nil
-//                           },
-//               "plan_id" => "19"
-//             }
+// body: {"coupon":{"stripe_id":null,"percent_off":50,"amount_off":null,"duration":null,"redeem_by":null}}
   resp; // { ok: false,
-        //   status: 400,
         //   errors: {
         //     stripe_id: ["can't be blank", "is invalid"],
         //     duration: ["can't be blank", "is not included in the list"]
         //   }
         // }
-  coupon.errors; // { stripeId: ["can't be blank", "is not included in the list"],
-                 //   duration: ["can't be blank", "is invalid"]
+  coupon.errors; // { stripeId: ["can't be blank", "is invalid"],
+                 //   duration: ["can't be blank", "is not included in the list"]
                  // }
 });
 ```
@@ -359,7 +317,7 @@ Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
   coupon.percentOff = 40;
   coupon.updateAttribute("percentOff").then(resp => {});
   // PUT "/admin/plans/8/coupons/25"
-  // Parameters: { "coupon" => { "percent_off"=>40 }, "plan_id" => "8" }
+  // body: {"coupon":{"percent_off":40}}
 });
 ```
 
@@ -367,48 +325,40 @@ Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
 
 ## Reloading ♻️
 
-restmo provides a convenient method for reloading an object. The following example is quite self-explanatory.
+`reload` fetches the record again and returns a fresh copy.
 
 ```javascript
-Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
-// GET "/admin/plans/8/coupons/25"
-  coupon.planId = 8; // set planId explicitly if API does not return it
-  coupon; // Coupon { ... id: 25, duration: "once", percentOff: 30 }
+const coupon = await Coupon.find({ id: 25, resource: "admin", planId: 8 });
+coupon.planId = 8; // set planId explicitly if API does not return it
+coupon; // Coupon { ... id: 25, duration: "once", percentOff: 30 }
 
-  // change percent_off and duration on the server
-  // after some time ...
+// percent_off and duration change on the server ...
 
-  setTimeout(() => {
-    coupon.reload().then(coupon => {
-    // GET "/admin/plans/8/coupons/25"
-      coupon; // Coupon { ... id: 25, duration: "forever", percentOff: 50 }
-    });
-  }, 5000);
-});
+const fresh = await coupon.reload(); // GET "/admin/plans/8/coupons/25"
+fresh; // Coupon { ... id: 25, duration: "forever", percentOff: 50 }
 ```
 
-## 💥 Dirty object 🧙🏽‍♂️
+## Dirty object 🧙🏽‍♂️
 
-The _Dirty object_ is an ability of model instances to express how their attribute values differ from the record's current state on the server.
-
-It is especially useful along with Loco-JS: when the server notifies you that a record has changed, fetch it again and diff the copy the user is working on against it.
+`changes(fresh)` compares a record with a fresh copy fetched from the server and returns the attributes that differ as `{ is, was }`. It reports every difference, whether the server or you changed the value: an attribute you edited locally shows up too, and `applyChanges` replaces it with the server's value.
 
 ```javascript
 const coupon = await Coupon.find({ id: 25, resource: "admin", planId: 8 });
 coupon; // Coupon { ... id: 25, duration: "once", percentOff: 30 }
 
-// percent_off and duration change on the server ...
+coupon.percentOff = 40; // you edit it locally
+
+// duration changes on the server ...
 
 const fresh = await Coupon.find({ id: 25, resource: "admin", planId: 8 });
-coupon.changes(fresh); // { duration: { is: "forever", was: "once" },
-                       //   percentOff: { is: 50, was: 30 }
+coupon.changes(fresh); // { percentOff: { is: 30, was: 40 },        <- your local edit
+                       //   duration: { is: "forever", was: "once" } <- the server's change
                        // }
 coupon.applyChanges(fresh);
-coupon; // Coupon { ... id: 25, duration: "forever", percentOff: 50 }
+coupon; // Coupon { ... id: 25, duration: "forever", percentOff: 30 } - your edit is gone
 ```
 
-Called without an argument, `changes()` and `applyChanges()` diff against `Coupon.byId(coupon.id)`.
-`Models.Base` keeps no records, so that is `null` and there's nothing to diff, unless the model has a store (see `add` and `byId` below).
+Without an argument, `changes()` and `applyChanges()` make no request: they diff against `Coupon.byId(coupon.id)`, which is `null` unless the model has a store (see `add` and `byId` below), so `changes()` returns `{}`.
 
 ## Useful methods 🔧
 
@@ -422,7 +372,7 @@ Called without an argument, `changes()` and `applyChanges()` diff against `Coupo
 
 * `byId(id)` - returns the stored record with a given `id`. `changes()` and `applyChanges()` diff against it when called without an argument. Returns `null` by default.
 
-  Override both to keep records in a store. A store with the same method names, like Simplicit's `Reactive`, takes over just by being mixed in:
+  Override both to keep records in a store. A store with the same method names, like [Simplicit](https://github.com/artofcodelabs/simplicit)'s `Reactive`, takes over just by being mixed in:
 
   ```javascript
   class Article extends Reactive(Models.Base) {} // fetched records land in Reactive's collection
@@ -430,13 +380,13 @@ Called without an argument, `changes()` and `applyChanges()` diff against `Coupo
 
 ### `Models.Base` instance methods
 
-* `assignAttr(name, val)` - it converts `val` to a given type defined in `attributes` property before assigning
+* `assignAttr(name, val)` - converts `val` to the attribute's `type` and assigns it
 
 * `attributes()` - returns a plain object with `id` and all attributes defined in the `attributes` property, e.g. `{ id: 25, stripeId: "...", percentOff: 30, ... }`
 
 * `serialize(attr = null)` - returns the object in the format sent by `save`, with remote names as keys, e.g. `{ coupon: { stripe_id: "...", percent_off: 30, ... } }`. Pass an attribute name to serialize only that one.
 
-* `clone` - it clones and returns a model instance.
+* `clone()` - returns a copy of the record with the same attributes
 
 * `isEmpty()` - returns `true` if `id` and all attributes are `null`
 
@@ -450,9 +400,7 @@ Called without an argument, `changes()` and `applyChanges()` diff against `Coupo
 
 # 🇵🇱 i18n
 
-restmo supports internationalization. The following example shows how to display errors in a different language.
-
-First, create a translation of the [base English file](https://github.com/artofcodelabs/restmo/blob/master/src/locales/en.js).
+Translate the [base English file](https://github.com/artofcodelabs/restmo/blob/master/src/locales/en.js):
 
 ```javascript
 // locales/pl.js
@@ -473,26 +421,19 @@ const pl = {
 export default pl;
 ```
 
-restmo must have all translations assigned to the `I18n` object.
+Then assign it to `I18n` and set the locale:
 
 ```javascript
 import { Config, I18n } from "restmo";
-
 import pl from "locales/pl";
 
-// remember to polyfill Object.assign or assign it in a different way
-Object.assign(I18n, {
-  pl
-});
-
+Object.assign(I18n, { pl });
 Config.locale = "pl";
-```
 
-```javascript
 const coupon = new Coupon({ percentOff: 50 });
 coupon.isValid(); // false
-coupon.errors; // { duration: ["nie może być puste", "nie jest na liście dopuszczalnych wartości"]
-               //   stripeId: ["nie może być puste", "jest nieprawidłowe"]
+coupon.errors; // { stripeId: ["nie może być puste", "jest nieprawidłowe"],
+               //   duration: ["nie może być puste", "nie jest na liście dopuszczalnych wartości"]
                // }
 ```
 
@@ -502,16 +443,9 @@ coupon.errors; // { duration: ["nie może być puste", "nie jest na liście dopu
 $ npm run test
 ```
 
-restmo has been extracted from Loco-JS. Loco-JS is a front-end part of the whole Loco framework, along with Loco-Rails (the back-end part).
-Both Loco-JS and Loco-Rails are pretty well tested. And because they work in cooperation with each other, they must be tested as one library (Loco-Rails has a suite of integration / _"end to end"_ tests).
-
-So every change made to restmo must be tested with Loco-JS' unit tests and then together as Loco framework, it must be tested against Loco-Rails' integration test suite.
-
 # 📈 Changelog
 
-## Major releases 🎙
-
-### 1.0.0  _(2026-XX-XX)_
+## 1.0.0  _(2026-XX-XX)_
 
 * **Breaking:** renamed from `loco-js-model` to `restmo`. This release continues `loco-js-model` 2.0.0
 * **Breaking:** server responses are read from `ok` instead of `success`: `{ ok: true, data }` on success, `{ ok: false, errors }` on failure
@@ -521,7 +455,7 @@ So every change made to restmo must be tested with Loco-JS' unit tests and then 
 * **Breaking:** the package is an ES module only (`dist/restmo.mjs`)
 * **Breaking:** the `IdentityMap` is gone: `Models.Base` keeps no records.
   Pass the fresh copy to `changes(fresh)` and `applyChanges(fresh)`, or give the model a store with `add` and `byId`.
-  Subscribing to models moved to Loco-JS: `subscribe` from `loco-js` >= 7.0 keeps its own registry, and `init({ models })` is all it needs
+* **Breaking:** a model's static `authorizationHeader` wins over `Config.authorizationHeader`; `null` sends no header
 * **Breaking:** removed the static `getAttribRemoteName(attr)` (use the instance's `getAttrRemoteName(attr)`) and `setResource(name)` (assign `resource`)
 * [feature] static `add(record)` and `byId(id)` let a store (e.g. Simplicit's `Reactive`) take every fetched record
   and give `changes()` the record to diff against. Both are no-ops by default
@@ -531,32 +465,7 @@ So every change made to restmo must be tested with Loco-JS' unit tests and then 
   `addError(messageKey)` adds the `message` option, or the locale's message for that key
 * rewritten from CoffeeScript to JavaScript
 
-## loco-js-model releases 🎙
-
-### 2.0.0  _(2022-02-03)_
-
-* Ability to set an individual `protocolWithHost` for a given model
-* `Config.authorizationHeader` getter / setter
-* `Config` setters don't return a value
-
-### 1.1.1  _(2020-12-09)_
-
-* `find` method reacts on 404 HTTP response
-* a URL generation was fixed when `Config.protocolWithHost` is used
-
-### 1.1  _(2020-09-06)_
-
-* Ability to receive & send cookies by a CORS request
-
-### 1.0  _(2020-05-19)_
-
-* Breaking changes: `Base` is no longer exported. You must use `Models.Base`
-
-### 0.3.1
-
-* 🎉 officially announced version 🎉
-
-Informations about all releases are published on [Twitter](https://twitter.com/artofcode_co)
+Earlier releases were published as `loco-js-model`.
 
 # 📜 License
 
@@ -564,4 +473,4 @@ restmo is released under the [MIT License](https://opensource.org/licenses/MIT).
 
 # 👨‍🏭 Author
 
-Zbigniew Humeniuk from [Art of Code](http://artofcode.co)
+Zbigniew Humeniuk from [Art of Code](https://artofcode.co)

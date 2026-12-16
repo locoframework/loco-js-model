@@ -40,13 +40,20 @@
     "express": "^5.2.1",
     "globals": "^15.15.0",
     "husky": "^9.1.7",
-    "jest": "^30.0.5",
-    "jest-environment-jsdom": "^30.0.5",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
     "lint-staged": "^16.1.5",
     "prettier": "^3.6.2",
     "webpack": "^5.101.2",
     "webpack-cli": "^6.0.1",
     "webpack-dev-middleware": "^7.4.5"
+  },
+  "overrides": {
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.13",
+    "anymatch": {
+      "picomatch": "^2.3.2"
+    }
   },
   "browserslist": [
     "defaults"

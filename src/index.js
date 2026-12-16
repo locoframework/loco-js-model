@@ -1,7 +1,8 @@
-import Config from "./config";
-import I18n from "./i18n";
-import IdentityMap from "./IdentityMap";
-import Models from "./models";
-import Validators from "./validators";
+import Base from "./base.js";
+import Config from "./config.js";
+import I18n from "./i18n.js";
+import Validators from "./validators.js";
 
-export { Config, I18n, IdentityMap, Models, Validators };
+const Models = { Base };
+
+export { Config, I18n, Models, Validators };

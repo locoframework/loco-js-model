@@ -1,41 +1,19 @@
-const path = require("path");
-const { CleanWebpackPlugin } = require("clean-webpack-plugin");
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-module.exports = {
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export default {
   mode: "production",
   devtool: "source-map",
   entry: "./src/index.js",
-  module: {
-    rules: [
-      {
-        test: /\.js$/,
-        exclude: /node_modules/,
-        use: {
-          loader: "babel-loader",
-        },
-      },
-      {
-        test: /\.coffee$/,
-        use: [
-          {
-            loader: "coffee-loader",
-            options: {
-              transpile: {
-                presets: ["@babel/preset-env"],
-              },
-            },
-          },
-        ],
-      },
-    ],
-  },
-  plugins: [
-    new CleanWebpackPlugin(),
-  ],
+  experiments: { outputModule: true },
   output: {
     path: path.resolve(__dirname, "dist"),
-    filename: "loco-model.js",
-    library: "LocoModel",
-    libraryTarget: "umd",
+    publicPath: "/",
+    filename: "restmo.mjs",
+    library: { type: "module" },
+    clean: true,
   },
 };

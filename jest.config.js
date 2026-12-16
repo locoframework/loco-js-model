@@ -1,9 +1,5 @@
-module.exports = {
+export default {
   modulePaths: ["src"],
-  moduleFileExtensions: ["js", "coffee"],
   testEnvironment: "jsdom",
-  transform: {
-    "^.+\\.js$": "babel-jest",
-    "^.+\\.coffee$": "<rootDir>/jest.coffeescript.preprocessor.js",
-  },
+  testMatch: ["**/*.test.js"],
 };

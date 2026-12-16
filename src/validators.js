@@ -1,13 +1,12 @@
-import Absence from "./validators/absence.coffee";
-import Base from "./validators/base.coffee";
-import Confirmation from "./validators/confirmation.coffee";
-import Exclusion from "./validators/exclusion.coffee";
-import Format from "./validators/format.coffee";
-import Inclusion from "./validators/inclusion.coffee";
-import Length from "./validators/length.coffee";
-import Numericality from "./validators/numericality.coffee";
-import Presence from "./validators/presence.coffee";
-import Size from "./validators/size.coffee";
+import Absence from "./validators/absence.js";
+import Base from "./validators/base.js";
+import Confirmation from "./validators/confirmation.js";
+import Exclusion from "./validators/exclusion.js";
+import Format from "./validators/format.js";
+import Inclusion from "./validators/inclusion.js";
+import Length from "./validators/length.js";
+import Numericality from "./validators/numericality.js";
+import Presence from "./validators/presence.js";
 
 const Validators = {
   Absence,
@@ -19,7 +18,7 @@ const Validators = {
   Length,
   Numericality,
   Presence,
-  Size,
+  Size: Length,
 };
 
 export default Validators;

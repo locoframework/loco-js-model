@@ -1,6 +1,8 @@
-import nock from 'nock';
-import mockXHR from "../../__mock__/xhr";
+import mockFetch from "../../__mock__/fetch.js";
 import { Config, Models } from "index";
+
+const requestedURL = (mock) => mock.mock.calls[0][0];
+const requestedOpts = (mock) => mock.mock.calls[0][1];
 
 class Comment extends Models.Base {
   static authorizationHeader = "Bearer XXX";
@@ -9,30 +11,30 @@ class Comment extends Models.Base {
   static remoteName = "Comment";
   static resources = {
     url: "/user/articles/:articleId/comments",
-    paginate: { per: 10 }
+    paginate: { per: 10 },
   };
 
   static attributes = {
     author: {
       validations: {
-        presence: true
-      }
+        presence: true,
+      },
     },
     text: {
       validations: {
-        presence: true
-      }
+        presence: true,
+      },
     },
     articleId: {
       type: "Int",
       validations: {
-        presence: true
+        presence: true,
       },
-      remoteName: "article_id"
+      remoteName: "article_id",
     },
     approved: {
-      type: "Boolean"
-    }
+      type: "Boolean",
+    },
   };
 }
 
@@ -41,14 +43,14 @@ class Article extends Models.Base {
 
   static attributes = {
     title: {
-      type: "String"
+      type: "String",
     },
     adminRate: {
-      type: "Float"
+      type: "Float",
     },
     adminReviewStartedAt: {
-      type: "Number"
-    }
+      type: "Number",
+    },
   };
 
   static validate = ["vulgarityLevel"];
@@ -56,7 +58,7 @@ class Article extends Models.Base {
   vulgarityLevel = () => {
     if (this.content != null && /fuck/i.exec(this.content)) {
       this.addErrorMessage("Article contains strong language.", {
-        for: "base"
+        for: "base",
       });
     }
   };
@@ -64,6 +66,7 @@ class Article extends Models.Base {
 
 class Dummy extends Models.Base {
   static protocolWithHost = "https://myapp.test";
+  static authorizationHeader = null;
 
   static identity = "Dummy";
 
@@ -73,54 +76,92 @@ class Dummy extends Models.Base {
         size: { minimum: 1 },
         format: {
           with: /^[a-z0-9]{5,}$/,
-          if: o => o.dumbAttrib5 != null && o.dumbAttrib5.length >= 5
-        }
-      }
-    }
+          if: (o) => o.dumbAttrib5 != null && o.dumbAttrib5.length >= 5,
+        },
+      },
+    },
   };
 }
 
-const oldXMLHttpRequest = window.XMLHttpRequest;
+const oldFetch = window.fetch;
 
 afterEach(() => {
-  window.XMLHttpRequest = oldXMLHttpRequest;
+  window.fetch = oldFetch;
 });
 
 it("does not send param if was used in URL + .all uses Authorization header if defined", () => {
-  const mock = mockXHR();
+  const mock = mockFetch();
   Comment.all({ articleId: 1 });
-  expect(mock.open).toBeCalledWith(
-    "GET",
-    "/user/articles/1/comments?page=1"
-  );
-  expect(mock.setRequestHeader).toBeCalledWith("Authorization", "Bearer XXX");
+  expect(requestedURL(mock)).toEqual("/user/articles/1/comments?page=1");
+  expect(requestedOpts(mock).method).toEqual("GET");
+  expect(requestedOpts(mock).headers.Authorization).toEqual("Bearer XXX");
 });
 
 describe("requests", () => {
   afterEach(() => {
     Config.authorizationHeader = null;
+    Config.cookiesByCORS = null;
   });
 
-  it("does not set withCredentials by default", () => {
-    const mock = mockXHR();
-    new Comment({ articleId: 1, author: "Joe Doe", text: "foo bar baz"}).save();
-    expect(mock.open).toBeCalledWith("POST", "/user/articles/1/comments");
-    expect(mock.withCredentials).toEqual(false);
+  it("does not send cookies by CORS by default", () => {
+    const mock = mockFetch();
+    new Comment({
+      articleId: 1,
+      author: "Joe Doe",
+      text: "foo bar baz",
+    }).save();
+    expect(requestedURL(mock)).toEqual("/user/articles/1/comments");
+    expect(requestedOpts(mock).method).toEqual("POST");
+    expect(requestedOpts(mock).credentials).toEqual("same-origin");
   });
 
-  it("is possible to set withCredentials via Config", () => {
-    const mock = mockXHR();
+  it("is possible to send cookies by CORS via Config", () => {
+    const mock = mockFetch();
     Config.cookiesByCORS = true;
-    new Comment({ articleId: 1, author: "Joe Doe", text: "foo bar baz"}).save();
-    expect(mock.open).toBeCalledWith("POST", "/user/articles/1/comments");
-    expect(mock.withCredentials).toEqual(true);
+    new Comment({
+      articleId: 1,
+      author: "Joe Doe",
+      text: "foo bar baz",
+    }).save();
+    expect(requestedURL(mock)).toEqual("/user/articles/1/comments");
+    expect(requestedOpts(mock).method).toEqual("POST");
+    expect(requestedOpts(mock).credentials).toEqual("include");
   });
 
-  it("is possible to change Authorization header via Config", () => {
-    const mock = mockXHR();
+  it("sends the serialized object as the body", () => {
+    const mock = mockFetch();
+    new Comment({
+      articleId: 1,
+      author: "Joe Doe",
+      text: "foo bar baz",
+    }).save();
+    expect(JSON.parse(requestedOpts(mock).body).comment).toEqual({
+      author: "Joe Doe",
+      text: "foo bar baz",
+      article_id: 1,
+      approved: null,
+    });
+  });
+
+  it("is possible to set Authorization header via Config", () => {
+    const mock = mockFetch();
     Config.authorizationHeader = "Bearer YYY";
-    Comment.find({id: 25, articleId: 4});
-    expect(mock.setRequestHeader).toBeCalledWith("Authorization", "Bearer YYY");
+    Article.find(25);
+    expect(requestedOpts(mock).headers.Authorization).toEqual("Bearer YYY");
+  });
+
+  it("prefers the model's Authorization header over Config", () => {
+    const mock = mockFetch();
+    Config.authorizationHeader = "Bearer YYY";
+    Comment.find({ id: 25, articleId: 4 });
+    expect(requestedOpts(mock).headers.Authorization).toEqual("Bearer XXX");
+  });
+
+  it("sends no Authorization header if the model sets it to null", () => {
+    const mock = mockFetch();
+    Config.authorizationHeader = "Bearer YYY";
+    Dummy.find(25);
+    expect(requestedOpts(mock).headers.Authorization).toBeUndefined();
   });
 });
 
@@ -163,30 +204,26 @@ describe(".find", () => {
     Config.protocolWithHost = null;
   });
 
-  it("returns null if 404", (done) => {
-    Config.protocolWithHost = "http://localhost";
-    const scope = nock('http://localhost')
-      .get('/user/articles/4/comments/25?')
-      .reply(404, '');
-    Comment.find({id: 25, articleId: 4}).then(comment => {
-      expect(comment).toBe(null);
-      scope.done();
-      done();
-    });
+  it("returns null if 404", async () => {
+    mockFetch({}, 404);
+    expect(await Comment.find({ id: 25, articleId: 4 })).toBe(null);
   });
 
   it("uses a correct URL and sets Authorization if defined", () => {
-    const mock = mockXHR();
-    Comment.find({id: 25, articleId: 4});
-    expect(mock.open).toBeCalledWith("GET", "/user/articles/4/comments/25?");
-    expect(mock.setRequestHeader).toBeCalledWith("Authorization", "Bearer XXX");
+    const mock = mockFetch();
+    Comment.find({ id: 25, articleId: 4 });
+    expect(requestedURL(mock)).toEqual("/user/articles/4/comments/25?");
+    expect(requestedOpts(mock).headers.Authorization).toEqual("Bearer XXX");
   });
 
   it("uses a correct URL even with the specified protocol and host", () => {
-    const mock = mockXHR();
+    const mock = mockFetch();
     Config.protocolWithHost = "http://localhost:3001";
-    Comment.find({id: 25, articleId: 4});
-    expect(mock.open).toBeCalledWith("GET", "http://localhost:3001/user/articles/4/comments/25?");
+    Comment.find({ id: 25, articleId: 4 });
+    expect(requestedURL(mock)).toEqual(
+      "http://localhost:3001/user/articles/4/comments/25?",
+    );
+    expect(requestedOpts(mock).method).toEqual("GET");
   });
 });
 
@@ -198,15 +235,15 @@ describe(".__getResourcesUrl", () => {
 
 describe("#save", () => {
   it("properly builds URL for nested models and sets Authorization header if defined", () => {
-    const mock = mockXHR();
-    const comment = new Comment({
+    const mock = mockFetch();
+    new Comment({
       articleId: 1,
       author: "Joe Doe",
-      text: "foo bar baz"
-    });
-    comment.save();
-    expect(mock.open).toBeCalledWith("POST", "/user/articles/1/comments");
-    expect(mock.setRequestHeader).toBeCalledWith("Authorization", "Bearer XXX");
+      text: "foo bar baz",
+    }).save();
+    expect(requestedURL(mock)).toEqual("/user/articles/1/comments");
+    expect(requestedOpts(mock).method).toEqual("POST");
+    expect(requestedOpts(mock).headers.Authorization).toEqual("Bearer XXX");
   });
 });
 
@@ -215,7 +252,7 @@ describe("#serialize", () => {
     const comment = new Comment({
       articleId: 1,
       author: "Joe Doe",
-      text: "foo bar baz"
+      text: "foo bar baz",
     });
     expect(comment.serialize()["comment"]).not.toBe(undefined);
   });
@@ -237,7 +274,13 @@ describe("#assignAttr", () => {
 
 describe("#clone", () => {
   it("clones an object", () => {
-    const comment = new Comment({ id: 123, author: "Joe", text: "good article", articleId: 100, approved: true });
+    const comment = new Comment({
+      id: 123,
+      author: "Joe",
+      text: "good article",
+      articleId: 100,
+      approved: true,
+    });
     const clonedComment = comment.clone();
     expect(comment).toEqual(clonedComment);
     expect(comment).not.toBe(clonedComment);

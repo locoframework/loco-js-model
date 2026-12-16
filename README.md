@@ -445,7 +445,7 @@ $ npm run test
 
 # 📈 Changelog
 
-## 1.0.0  _(2026-XX-XX)_
+## 1.0.0  _(2026-12-16)_
 
 * **Breaking:** renamed from `loco-js-model` to `restmo`. This release continues `loco-js-model` 2.0.0
 * **Breaking:** server responses are read from `ok` instead of `success`: `{ ok: true, data }` on success, `{ ok: false, errors }` on failure

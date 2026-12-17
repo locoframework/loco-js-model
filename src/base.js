@@ -446,10 +446,7 @@ class Base {
       this.constructor.__requestOpts(),
     );
     if (res.status >= 500) throw res;
-    // A 4xx can still carry `{ ok: false, errors }` — `save` reads it on any
-    // status, so these do too. When there is no JSON body to read (an HTML
-    // error page, an empty 404), throw the Response: the caller gets the
-    // status instead of a SyntaxError about the body.
+
     try {
       return await res.json();
     } catch {

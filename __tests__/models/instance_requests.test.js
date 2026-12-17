@@ -1,3 +1,5 @@
+import { jest } from "@jest/globals";
+
 import mockFetch from "../../__mock__/fetch.js";
 import { Models } from "index";
 
@@ -72,14 +74,22 @@ describe("instance HTTP methods", () => {
     });
   });
 
-  // ponytail: 4xx never settles — pins the shortcut noted in src/base.js
-  it("never settles on 4xx", async () => {
-    mockFetch({}, 422);
-    const settled = await Promise.race([
-      new Article({ id: 7 }).get("stats").then(() => "settled"),
-      new Promise((resolve) => setTimeout(() => resolve("pending"), 50)),
-    ]);
-    expect(settled).toEqual("pending");
+  it("resolves with the body of a 4xx", async () => {
+    mockFetch({ ok: false, errors: { title: ["can't be blank"] } }, 422);
+    const resp = await new Article({ id: 7 }).get("stats");
+    expect(resp).toEqual({ ok: false, errors: { title: ["can't be blank"] } });
+  });
+
+  it("rejects with the Response when a 4xx carries no JSON body", async () => {
+    window.fetch = jest.fn(async () => ({
+      status: 404,
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<'");
+      },
+    }));
+    await expect(new Article({ id: 7 }).get("stats")).rejects.toMatchObject({
+      status: 404,
+    });
   });
 });
 
@@ -103,6 +113,14 @@ describe("#updateAttribute", () => {
     });
     const article = new Article({ id: 7 });
     await article.updateAttribute("publishedAt");
+    expect(article.errors.publishedAt).toEqual(["can't be blank"]);
+  });
+
+  it("assigns remote errors sent with a 4xx status", async () => {
+    mockFetch({ ok: false, errors: { published_at: ["can't be blank"] } }, 422);
+    const article = new Article({ id: 7 });
+    const resp = await article.updateAttribute("publishedAt");
+    expect(resp.ok).toEqual(false);
     expect(article.errors.publishedAt).toEqual(["can't be blank"]);
   });
 });

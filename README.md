@@ -269,6 +269,8 @@ Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
 });
 ```
 
+Instance requests reject with the `Response` on a 5xx. Below that they read the body whatever the status — so a rejected write can answer `{ ok: false, errors }` with a `422` — and reject with the `Response` when there is no JSON body to read (an HTML error page, an empty `404`). Static requests parse the body without looking at the status.
+
 ## Validations ✅
 
 ```javascript
@@ -321,7 +323,7 @@ Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
 });
 ```
 
-⚠️ Unlike `save`, the promise returned by `updateAttribute` is rejected on a 5xx response and never settles on a 4xx response. Respond with a 2xx status and `ok: false` to have errors assigned.
+⚠️ Like `save`, `updateAttribute` assigns errors whatever the status the response carries, so a `422` works. See _Sending requests_ for the full contract.
 
 ## Reloading ♻️
 
@@ -444,6 +446,14 @@ $ npm run test
 ```
 
 # 📈 Changelog
+
+## 1.1.0  _(2026-12-17)_
+
+* [fix] instance requests (`updateAttribute`, `get`, `post`, `put`, `patch`, `delete`) no longer hang on a 4xx.
+  The body is read whatever the status, so `{ ok: false, errors }` sent with a `422` is assigned exactly as `save` assigns it,
+  and a 2xx is no longer required to report a rejected write.
+  A response whose body isn't JSON (an HTML error page, an empty `404`) rejects with the `Response`,
+  giving the caller the status instead of a `SyntaxError` about the body. A 5xx still rejects with the `Response`
 
 ## 1.0.0  _(2026-12-16)_
 

@@ -446,10 +446,12 @@ class Base {
       this.constructor.__requestOpts(),
     );
     if (res.status >= 500) throw res;
-    // ponytail: 4xx never settles, as in the XHR version. Reject here once
-    // callers are ready to handle it.
-    if (res.status >= 400) return new Promise(() => {});
-    return res.json();
+
+    try {
+      return await res.json();
+    } catch {
+      throw res;
+    }
   }
 
   #assignAttributes(data) {
